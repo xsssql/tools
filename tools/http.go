@@ -35,29 +35,29 @@ var defaultResolver = &net.Resolver{
 
 // HttpRequest 定义请求参数
 type HttpRequest struct {
-	URL              string // 请求的URL
-	Method           string // GET/POST/PUT...
-	PostData         []byte // POST数据，GET时填nil或[]byte("")
-	Cookie           string // 请求Cookie
-	Headers          string // 多行协议头
-	AllowRedirects   bool   // 是否允许重定向
-	Proxy            string // 代理地址
-	Timeout          int    // 超时秒数
-	MaxResponseSize  int64  // 最大返回数据长度，0表示默认200MB
-	IgnoreCertErrors bool   // 是否忽略自签证书错误
+	URL              string `json:"url" yaml:"url"`                           // 请求的URL
+	Method           string `json:"method" yaml:"method"`                     // GET/POST/PUT...
+	PostData         []byte `json:"postData" yaml:"postData"`                 // POST数据，GET时填nil或[]byte("")
+	Cookie           string `json:"cookie" yaml:"cookie"`                     // 请求Cookie
+	Headers          string `json:"headers" yaml:"headers"`                   // 多行协议头
+	AllowRedirects   bool   `json:"allowRedirects" yaml:"allowRedirects"`     // 是否允许重定向
+	Proxy            string `json:"proxy" yaml:"proxy"`                       // 代理地址
+	Timeout          int    `json:"timeout" yaml:"timeout"`                   // 超时秒数
+	MaxResponseSize  int64  `json:"maxResponseSize" yaml:"maxResponseSize"`   // 最大返回数据长度，0表示默认200MB
+	IgnoreCertErrors bool   `json:"ignoreCertErrors" yaml:"ignoreCertErrors"` // 是否忽略自签证书错误
 }
 
 // HttpResponse 封装返回的内容
 type HttpResponse struct {
-	StatusCode int                 // 状态码 200、302、301
-	Proto      string              // 协议版本，如 HTTP/1.1
-	Status     string              // 状态文本，如 "200 OK" 或 "302 Found"
-	Headers    map[string][]string // 原始响应头
-	HeadersMap map[string]string   // 原始响应头 快速获取返回协议头如HeadersMap["Set-Cookie"]
-	Cookie     string              //返回的协议头
-	StatusLine string              // 返回的第一行数据 HTTP/1.1 200 OK
-	RawHeaders string              // 格式化的头部文本
-	Body       []byte              // 响应体
+	StatusCode int                 `json:"statusCode" yaml:"statusCode"` // 状态码 200、302、301
+	Proto      string              `json:"proto" yaml:"proto"`           // 协议版本，如 HTTP/1.1
+	Status     string              `json:"status" yaml:"status"`         // 状态文本，如 "200 OK" 或 "302 Found"
+	Headers    map[string][]string `json:"headers" yaml:"headers"`       // 原始响应头
+	HeadersMap map[string]string   `json:"headersMap" yaml:"headersMap"` // 原始响应头 快速获取返回协议头如HeadersMap["Set-Cookie"]
+	Cookie     string              `json:"cookie" yaml:"cookie"`         // 返回的协议头
+	StatusLine string              `json:"statusLine" yaml:"statusLine"` // 返回的第一行数据 HTTP/1.1 200 OK
+	RawHeaders string              `json:"rawHeaders" yaml:"rawHeaders"` // 格式化的头部文本
+	Body       []byte              `json:"body" yaml:"body"`             // 响应体
 }
 
 // Transport Key
@@ -781,5 +781,33 @@ func HttpUrlOld(
 		StatusLine: statusLine,
 		RawHeaders: formatHeaders(resp.Header),
 		Body:       body,
+	}
+}
+
+// ToHttpRequest 组装参数并返回 HttpRequest 结构体指针
+func ToHttpRequest(
+	urlStr string,
+	method string,
+	postData []byte,
+	cookieGo string,
+	headersTextGo string,
+	allowRedirects bool,
+	proxyGo string,
+	timeout int,
+	maxResponseSize int64,
+	ignoreCertErrors bool,
+) *HttpRequest {
+
+	return &HttpRequest{
+		URL:              urlStr,
+		Method:           method,
+		PostData:         postData,
+		Cookie:           cookieGo,
+		Headers:          headersTextGo,
+		AllowRedirects:   allowRedirects,
+		Proxy:            proxyGo,
+		Timeout:          timeout,
+		MaxResponseSize:  maxResponseSize,
+		IgnoreCertErrors: ignoreCertErrors,
 	}
 }
