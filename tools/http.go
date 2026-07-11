@@ -49,15 +49,16 @@ type HttpRequest struct {
 
 // HttpResponse 封装返回的内容
 type HttpResponse struct {
-	StatusCode int                 `json:"statusCode" yaml:"statusCode"` // 状态码 200、302、301
-	Proto      string              `json:"proto" yaml:"proto"`           // 协议版本，如 HTTP/1.1
-	Status     string              `json:"status" yaml:"status"`         // 状态文本，如 "200 OK" 或 "302 Found"
-	Headers    map[string][]string `json:"headers" yaml:"headers"`       // 原始响应头
-	HeadersMap map[string]string   `json:"headersMap" yaml:"headersMap"` // 原始响应头 快速获取返回协议头如HeadersMap["Set-Cookie"]
-	Cookie     string              `json:"cookie" yaml:"cookie"`         // 返回的协议头
-	StatusLine string              `json:"statusLine" yaml:"statusLine"` // 返回的第一行数据 HTTP/1.1 200 OK
-	RawHeaders string              `json:"rawHeaders" yaml:"rawHeaders"` // 格式化的头部文本
-	Body       []byte              `json:"body" yaml:"body"`             // 响应体
+	StatusCode int                 `json:"statusCode" yaml:"statusCode"`           // 状态码 200、302、301
+	Proto      string              `json:"proto" yaml:"proto"`                     // 协议版本，如 HTTP/1.1
+	Status     string              `json:"status" yaml:"status"`                   // 状态文本，如 "200 OK" 或 "302 Found"
+	Headers    map[string][]string `json:"headers" yaml:"headers"`                 // 原始响应头
+	HeadersMap map[string]string   `json:"headersMap" yaml:"headersMap"`           // 原始响应头 快速获取返回协议头如HeadersMap["Set-Cookie"]
+	Cookie     string              `json:"cookie" yaml:"cookie"`                   // 返回的响应协议头
+	StatusLine string              `json:"statusLine" yaml:"statusLine"`           // 返回的第一行数据 HTTP/1.1 200 OK
+	RawHeaders string              `json:"rawHeaders" yaml:"rawHeaders"`           // 格式化的头部文本
+	Body       []byte              `json:"body" yaml:"body"`                       // 响应体
+	CostTime   int64               `json:"requestDuration" yaml:"requestDuration"` // 请求总耗时，单位为毫秒 (ms)
 }
 
 // Transport Key
@@ -175,9 +176,18 @@ func HttpUrl(
 	ignoreCertErrors bool,
 ) (error, *HttpResponse) {
 
+	// 在函数最开始记录启动时间
+	startTime := time.Now()
+
 	respObj := &HttpResponse{
 		Headers: make(http.Header),
 		Body:    []byte{},
+	}
+
+	//  定义一个辅助闭包函数，在返回前统一计算并注入耗时
+	// 这样不用在每一个 return 语句里手动写一堆重复的计算代码
+	setCostTime := func() {
+		respObj.CostTime = time.Since(startTime).Milliseconds()
 	}
 
 	if MaxResponseSize <= 0 {
@@ -189,6 +199,7 @@ func HttpUrl(
 
 	tr, err := getTransport(proxyGo, ignoreCertErrors)
 	if err != nil {
+		setCostTime() //  出错返回前记录耗时
 		return err, respObj
 	}
 
@@ -196,6 +207,7 @@ func HttpUrl(
 
 	req, err := http.NewRequest(method, urlStr, bytes.NewReader(postData))
 	if err != nil {
+		setCostTime() //  出错返回前记录耗时
 		return err, respObj
 	}
 
@@ -217,6 +229,7 @@ func HttpUrl(
 
 	resp, err := client.Do(req)
 	if err != nil {
+		setCostTime() //  出错返回前记录耗时
 		return err, respObj
 	}
 	defer resp.Body.Close()
@@ -234,6 +247,7 @@ func HttpUrl(
 		respObj.Body = body
 		respObj.StatusLine = fmt.Sprintf("%s %s\r\n", resp.Proto, resp.Status)
 		respObj.RawHeaders = formatHeaders(resp.Header)
+		setCostTime() //  出错返回前记录耗时
 		return fmt.Errorf("error: reading body: %s", err), respObj
 	}
 
@@ -248,6 +262,7 @@ func HttpUrl(
 		respObj.Body = body
 		respObj.StatusLine = fmt.Sprintf("%s %s\r\n", resp.Proto, resp.Status)
 		respObj.RawHeaders = formatHeaders(resp.Header)
+		setCostTime() //  出错返回前记录耗时
 		return fmt.Errorf("error: response exceeds max size"), respObj
 	}
 
@@ -328,6 +343,7 @@ func HttpUrl(
 	respObj.StatusLine = fmt.Sprintf("%s %s\r\n", resp.Proto, resp.Status)
 	respObj.RawHeaders = formatHeaders(resp.Header) // 格式化后的头也不会包含Content-Encoding
 
+	setCostTime() // 正常成功返回前，记录最终的总耗时
 	// 如果解压失败，返回错误但仍返回响应对象
 	if decompressErr != nil {
 		return fmt.Errorf("error: decompression failed: %s", decompressErr), respObj
@@ -784,7 +800,7 @@ func HttpUrlOld(
 	}
 }
 
-// ToHttpRequest 组装参数并返回 HttpRequest 结构体指针
+// ToHttpRequest 组装参数转换为结构体,返回 HttpRequest 结构体指针
 func ToHttpRequest(
 	urlStr string,
 	method string,
