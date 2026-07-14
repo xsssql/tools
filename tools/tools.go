@@ -469,7 +469,7 @@ func ToStrErr(v interface{}) (string, error) {
 			return "", err
 		}
 		return string(b), nil
-		
+
 	case map[string]interface{}:
 		b, err := json.Marshal(val)
 		if err != nil {
@@ -2454,7 +2454,8 @@ func GetRunPath(cmd bool) string {
 
 // IsFileDirExists 判断文件或目录是否存在 返回true表示存在
 func IsFileDirExists(path string) bool {
-	_, err := os.Stat(path)
+	cleaned := filepath.Clean(path)
+	_, err := os.Stat(cleaned)
 	if err == nil {
 		return true
 	}
@@ -2465,13 +2466,40 @@ func IsFileDirExists(path string) bool {
 	return false
 }
 
-// DeleteFileOrDir 删除文件或整个目录（包含内容）
+// DeleteFileOrDir 删除文件或整个目录（包含内容）,不支持删除根目录
+// The path is normalized and checked to avoid accidental deletion of root volumes.
 func DeleteFileOrDir(path string) error {
-	err := os.RemoveAll(path)
+	// Clean the path to remove redundant separators and resolve . and ..
+	cleaned := filepath.Clean(path)
+
+	// Reject empty or current-directory placeholder
+	if cleaned == "" || cleaned == "." {
+		return errors.New("invalid path: empty or current directory placeholder")
+	}
+
+	// Convert to absolute path to prevent ambiguity caused by working directory changes
+	absPath, err := filepath.Abs(cleaned)
 	if err != nil {
-		return fmt.Errorf("删除失败: %w", err)
+		return fmt.Errorf("failed to resolve absolute path: %w", err)
+	}
+
+	// Safety check: forbid deletion of root directories (e.g., C:\ on Windows, / on Unix)
+	if isRootPath(absPath) {
+		return errors.New("refusing to delete root path")
+	}
+
+	// Perform the deletion
+	if err := os.RemoveAll(absPath); err != nil {
+		return fmt.Errorf("deletion failed: %w", err)
 	}
 	return nil
+}
+
+// isRootPath returns true if the given path is a root directory.
+func isRootPath(p string) bool {
+	vol := filepath.VolumeName(p)
+	rest := p[len(vol):]
+	return rest == string(filepath.Separator) || rest == ""
 }
 
 // GetLeftOfUnderscore 取文本左边
@@ -3676,7 +3704,7 @@ func GetTextTwoMiddle(sourceText string, startText string, endText string, start
 				return -1, ""
 			}
 
-		} else {                          //根本就不存在开始文本
+		} else { //根本就不存在开始文本
 			if fallbackToSource == true { //填写true 未找到返回原始文本
 				return -1, sourceTextTemp
 			}
