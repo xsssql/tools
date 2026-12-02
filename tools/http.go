@@ -214,6 +214,15 @@ func HttpUrl(
 	headers, headerCookie := parseHeaders(headersTextGo)
 	for k, v := range headers {
 		for _, vv := range v {
+			// ★ Host 是 Go net/http 的特例：req.Header 里的 "Host" 键在发送请求时
+			//   会被【直接忽略】（wire 上的 Host 头由 req.Host 字段或 URL host 决定）。
+			//   因此必须在这里拦截，把它写入 req.Host 才能真正覆盖 Host 请求头。
+			//   典型场景：OpenAPI 网关按 Host 路由（如 openapi.easyops-only.com），
+			//   实际连接的是内网 IP，不带该 Host 头网关直接返回 502。
+			if strings.EqualFold(k, "Host") {
+				req.Host = vv // 取第一个值
+				continue      // 不再放进 Header map（放进去也不会发送，且会污染响应头处理）
+			}
 			req.Header.Add(k, vv)
 		}
 	}
